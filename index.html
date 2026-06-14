@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;1,300&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  :root {
+    --ink: #f5efe6;
+    --muted: rgba(245, 239, 230, 0.6);
+    --accent: #e8a87c;
+    --soft: rgba(245, 239, 230, 0.15);
+    --glass: rgba(30, 25, 35, 0.35);
+  }
+  
+  body.break {
+    --accent: #a8c4a2;
+  }
+  
+  html, body { height: 100%; }
+  
+  body {
+    font-family: 'Inter', sans-serif;
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  
+  /* Aesthetic wallpaper layer */
+  .wallpaper {
+    position: fixed;
+    inset: -40px;
+    z-index: -2;
+    background-image: url('https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1920&q=80');
+    background-size: cover;
+    background-position: center;
+    filter: blur(14px) brightness(0.5) saturate(1.15);
+    transform: scale(1.1);
+    transition: filter 1s ease;
+  }
+  
+  body.break .wallpaper {
+    background-image: url('https://images.unsplash.com/photo-1453614512568-c4024d13c247?w=1920&q=80');
+  }
+  
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.45) 100%);
+    pointer-events: none;
+  }
+  
+  .grain {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.06;
+    z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  
+  .glass-card {
+    position: relative;
+    z-index: 1;
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(1.2);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 32px;
+    padding: 3rem 3.5rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  
+  .label {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 300;
+    font-size: 1.05rem;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    margin-bottom: 1.8rem;
+  }
+  
+  .timer-wrap {
+    position: relative;
+    width: 320px;
+    height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  svg.ring {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+  
+  .ring-bg {
+    fill: none;
+    stroke: var(--soft);
+    stroke-width: 2;
+  }
+  
+  .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.6s ease;
+    filter: drop-shadow(0 0 6px var(--accent));
+  }
+  
+  .time {
+    font-family: 'Fraunces', serif;
+    font-weight: 300;
+    font-size: 5rem;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 20px rgba(0,0,0,0.3);
+  }
+  
+  .controls {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+  
+  button {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    background: transparent;
+    border: 1px solid rgba(245, 239, 230, 0.4);
+    color: var(--ink);
+    padding: 0.7rem 1.6rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    backdrop-filter: blur(4px);
+  }
+  
+  button:hover {
+    background: rgba(245, 239, 230, 0.1);
+    border-color: var(--ink);
+  }
+  
+  button.primary {
+    background: var(--ink);
+    color: #1a1520;
+    border-color: var(--ink);
+  }
+  
+  button.primary:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #1a1520;
+  }
+  
+  .modes {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  
+  .mode {
+    cursor: pointer;
+    padding-bottom: 4px;
+    border-bottom: 1px solid transparent;
+    transition: all 0.3s ease;
+  }
+  
+  .mode.active {
+    color: var(--ink);
+    border-bottom-color: var(--accent);
+  }
+  
+  .session-count {
+    margin-top: 1.8rem;
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-weight: 300;
+  }
+  
+  .dots {
+    display: inline-flex;
+    gap: 6px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--soft);
+    transition: background 0.3s;
+  }
+  
+  .dot.done { background: var(--accent); }
+</style>
+</head>
+<body>
+  <div class="wallpaper"></div>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+  
+  <div class="glass-card">
+    <div class="modes">
+      <span class="mode active" data-mode="focus" data-min="25">Focus</span>
+      <span class="mode" data-mode="short" data-min="5">Short Break</span>
+      <span class="mode" data-mode="long" data-min="15">Long Break</span>
+    </div>
+    
+    <div class="label" id="label">a moment to begin</div>
+    
+    <div class="timer-wrap">
+      <svg class="ring" viewBox="0 0 320 320">
+        <circle class="ring-bg" cx="160" cy="160" r="150"/>
+        <circle class="ring-fg" id="ring" cx="160" cy="160" r="150"
+                stroke-dasharray="942.5" stroke-dashoffset="0"/>
+      </svg>
+      <div class="time" id="time">25:00</div>
+    </div>
+    
+    <div class="controls">
+      <button class="primary" id="toggle">Start</button>
+      <button id="reset">Reset</button>
+      <button id="wallpaper" title="Change wallpaper">↻</button>
+    </div>
+    
+    <div class="session-count">
+      sessions today
+      <span class="dots" id="dots">
+        <span class="dot"></span><span class="dot"></span>
+        <span class="dot"></span><span class="dot"></span>
+      </span>
+    </div>
+  </div>
+
+<script>
+  const CIRC = 2 * Math.PI * 150;
+  let mode = 'focus', totalSec = 25*60, leftSec = 25*60, running = false, tick = null, sessions = 0;
+  
+  const timeEl = document.getElementById('time');
+  const ringEl = document.getElementById('ring');
+  const toggleEl = document.getElementById('toggle');
+  const resetEl = document.getElementById('reset');
+  const labelEl = document.getElementById('label');
+  const dotsEl = document.getElementById('dots');
+  
+  const labels = {
+    focus: ['a moment to begin', 'deep work, slowly', 'breathe and focus', 'one thing at a time'],
+    short: ['rest your eyes', 'a short pause', 'sip something warm'],
+    long: ['stretch a little', 'step away', 'a longer breath']
+  };
+  
+  function fmt(s) {
+    const m = Math.floor(s/60), sec = s%60;
+    return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }
+  
+  function render() {
+    timeEl.textContent = fmt(leftSec);
+    const pct = leftSec / totalSec;
+    ringEl.style.strokeDasharray = CIRC;
+    ringEl.style.strokeDashoffset = CIRC * (1 - pct);
+    document.title = `${fmt(leftSec)} · pomodoro`;
+  }
+  
+  function setMode(m, min) {
+    mode = m;
+    totalSec = min * 60;
+    leftSec = totalSec;
+    running = false;
+    clearInterval(tick);
+    toggleEl.textContent = 'Start';
+    document.body.classList.toggle('break', m !== 'focus');
+    const arr = labels[m];
+    labelEl.textContent = arr[Math.floor(Math.random()*arr.length)];
+    document.querySelectorAll('.mode').forEach(el => {
+      el.classList.toggle('active', el.dataset.mode === m);
+    });
+    render();
+  }
+  
+  function complete() {
+    clearInterval(tick);
+    running = false;
+    toggleEl.textContent = 'Start';
+    if (mode === 'focus') {
+      sessions = Math.min(sessions + 1, 4);
+      updateDots();
+    }
+    labelEl.textContent = mode === 'focus' ? 'well done' : 'back to it';
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [523, 659, 784].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f; o.type = 'sine';
+        g.gain.setValueAtTime(0, ctx.currentTime + i*0.15);
+        g.gain.linearRampToValueAtTime(0.15, ctx.currentTime + i*0.15 + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i*0.15 + 0.8);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + i*0.15); o.stop(ctx.currentTime + i*0.15 + 0.8);
+      });
+    } catch(e) {}
+  }
+  
+  function updateDots() {
+    [...dotsEl.children].forEach((d, i) => d.classList.toggle('done', i < sessions));
+  }
+  
+  toggleEl.addEventListener('click', () => {
+    if (running) {
+      clearInterval(tick);
+      running = false;
+      toggleEl.textContent = 'Resume';
+    } else {
+      running = true;
+      toggleEl.textContent = 'Pause';
+      tick = setInterval(() => {
+        leftSec--;
+        render();
+        if (leftSec <= 0) complete();
+      }, 1000);
+    }
+  });
+  
+  resetEl.addEventListener('click', () => {
+    clearInterval(tick);
+    running = false;
+    leftSec = totalSec;
+    toggleEl.textContent = 'Start';
+    render();
+  });
+  
+  document.querySelectorAll('.mode').forEach(el => {
+    el.addEventListener('click', () => setMode(el.dataset.mode, +el.dataset.min));
+  });
+  
+  // Wallpaper cycling — coding & cafe vibes
+  const wallpapers = {
+    focus: [
+      'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1920&q=80', // code on screen
+      'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=1920&q=80', // dark code monitor
+      'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=1920&q=80', // colorful code
+      'https://images.unsplash.com/photo-1542831371-29b0f74f9713?w=1920&q=80', // code closeup
+    ],
+    break: [
+      'https://images.unsplash.com/photo-1453614512568-c4024d13c247?w=1920&q=80', // latte art
+      'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=1920&q=80', // cafe interior
+      'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=1920&q=80', // coffee cup window
+      'https://images.unsplash.com/photo-1511920170033-f8396924c348?w=1920&q=80', // cozy cafe table
+    ]
+  };
+  let wpIndex = { focus: 0, break: 0 };
+  
+  document.getElementById('wallpaper').addEventListener('click', () => {
+    const key = mode === 'focus' ? 'focus' : 'break';
+    wpIndex[key] = (wpIndex[key] + 1) % wallpapers[key].length;
+    const wp = document.querySelector('.wallpaper');
+    wp.style.backgroundImage = `url('${wallpapers[key][wpIndex[key]]}')`;
+  });
+  
+  render();
+</script>
+</body>
+</html>
